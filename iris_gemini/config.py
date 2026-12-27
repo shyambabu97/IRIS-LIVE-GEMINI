@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 
 from google.genai import types
@@ -77,12 +78,21 @@ class Settings:
             system_prompt=system_prompt,
         )
 
+    def full_system_prompt(self, now: datetime | None = None) -> str:
+        """The system prompt plus today's date, so the model knows how stale its memory is."""
+        now = (now or datetime.now()).astimezone()
+        date_line = (
+            f"Today is {now:%A, %d %B %Y}. The local time is {now:%I:%M %p} ({now.tzname()}). "
+            "Anything you remember about who holds an office or what happened recently may be outdated, so search."
+        )
+        return f"{self.system_prompt}\n\n{date_line}"
+
     def live_config(self, resume_handle: str | None = None) -> types.LiveConnectConfig:
         """Build the Live API session config."""
         tools = [types.Tool(google_search=types.GoogleSearch())] if self.google_search else None
         return types.LiveConnectConfig(
             response_modalities=[types.Modality.AUDIO],
-            system_instruction=self.system_prompt,
+            system_instruction=self.full_system_prompt(),
             speech_config=types.SpeechConfig(
                 voice_config=types.VoiceConfig(
                     prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=self.voice)

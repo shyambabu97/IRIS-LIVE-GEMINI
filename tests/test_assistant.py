@@ -28,6 +28,15 @@ def test_defaults_and_live_config():
     assert cfg.input_audio_transcription is not None and cfg.output_audio_transcription is not None
 
 
+def test_prompt_includes_todays_date():
+    from datetime import datetime, timezone
+
+    s = make_settings()
+    text = s.full_system_prompt(datetime(2026, 12, 27, 15, 0, tzinfo=timezone.utc))
+    assert "Sunday, 27 December 2026" in text
+    assert "chief minister" in text
+
+
 def test_search_off_and_resume_handle():
     s = make_settings(GEMINI_GOOGLE_SEARCH="false")
     cfg = s.live_config("abc")

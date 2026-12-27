@@ -88,6 +88,7 @@ class VoiceAssistant:
         self.text_queue: asyncio.Queue[str] = asyncio.Queue()
         self.resume_handle: str | None = None
         self._stopping = asyncio.Event()
+        self._searched_this_turn = False
 
     # ---- public -------------------------------------------------------------
 
@@ -190,8 +191,13 @@ class VoiceAssistant:
                 if blob and blob.data and (blob.mime_type or "").startswith("audio/"):
                     self.playback.write(blob.data)
 
+        if content.grounding_metadata is not None and not self._searched_this_turn:
+            self._searched_this_turn = True
+            log.info("(checked Google Search for this answer)")
+
         if content.turn_complete:
             self.transcript.flush()
+            self._searched_this_turn = False
         return False
 
 
