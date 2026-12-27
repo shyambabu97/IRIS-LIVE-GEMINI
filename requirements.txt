@@ -1,0 +1,4 @@
+google-genai>=3.12,<4
+sounddevice>=0.5
+numpy>=1.26
+python-dotenv>=1.0
