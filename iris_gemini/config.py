@@ -41,8 +41,8 @@ def _device(value: str | None) -> int | str | None:
 class Settings:
     api_key: str
     model: str = "gemini-3.1-flash-live-preview"
-    voice: str = "Kore"
-    language: str = "en-IN"
+    voice: str = "Zephyr"
+    language: str = ""
     thinking_level: str = "minimal"
     google_search: bool = True
     echo_guard: bool = True
@@ -69,7 +69,7 @@ class Settings:
             api_key=(env.get("GEMINI_API_KEY") or env.get("GOOGLE_API_KEY") or "").strip(),
             model=(env.get("GEMINI_MODEL") or cls.model).strip(),
             voice=(env.get("GEMINI_VOICE") or cls.voice).strip(),
-            language=(env.get("GEMINI_LANGUAGE") or cls.language).strip(),
+            language=(env.get("GEMINI_LANGUAGE") or "").strip(),
             thinking_level=thinking,
             google_search=_bool(env.get("GEMINI_GOOGLE_SEARCH"), True),
             echo_guard=_bool(env.get("ECHO_GUARD"), True),
@@ -85,7 +85,10 @@ class Settings:
             f"Today is {now:%A, %d %B %Y}. The local time is {now:%I:%M %p} ({now.tzname()}). "
             "Anything you remember about who holds an office or what happened recently may be outdated, so search."
         )
-        return f"{self.system_prompt}\n\n{date_line}"
+        parts = [self.system_prompt, date_line]
+        if self.language:
+            parts.append(f"Always speak in the language with code {self.language}, whatever language the person uses.")
+        return "\n\n".join(parts)
 
     def live_config(self, resume_handle: str | None = None) -> types.LiveConnectConfig:
         """Build the Live API session config."""
@@ -97,6 +100,8 @@ class Settings:
                 voice_config=types.VoiceConfig(
                     prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=self.voice)
                 ),
+                # Left empty, IRIS replies in whatever language the person speaks.
+                # Set GEMINI_LANGUAGE (for example ml-IN) to lock one language and accent.
                 language_code=self.language or None,
             ),
             thinking_config=types.ThinkingConfig(thinking_level=THINKING_LEVELS[self.thinking_level]),

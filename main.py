@@ -47,6 +47,12 @@ async def amain(settings: Settings) -> None:
 
 
 def main() -> int:
+    # Malayalam, Hindi and other scripts must print on the Windows console too.
+    for stream in (sys.stdout, sys.stderr, sys.stdin):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
     args = parse_args()
     load_dotenv(PROJECT_ROOT / ".env")
     logging.basicConfig(

@@ -21,7 +21,8 @@ def test_defaults_and_live_config():
     assert s.model == "gemini-3.1-flash-live-preview"
     cfg = s.live_config()
     assert cfg.response_modalities == [types.Modality.AUDIO]
-    assert cfg.speech_config.voice_config.prebuilt_voice_config.voice_name == "Kore"
+    assert cfg.speech_config.voice_config.prebuilt_voice_config.voice_name == "Zephyr"
+    assert cfg.speech_config.language_code is None  # auto language
     assert cfg.thinking_config.thinking_level == types.ThinkingLevel.MINIMAL
     assert cfg.tools[0].google_search is not None
     assert "IRIS" in cfg.system_instruction
@@ -35,6 +36,13 @@ def test_prompt_includes_todays_date():
     text = s.full_system_prompt(datetime(2026, 12, 27, 15, 0, tzinfo=timezone.utc))
     assert "Sunday, 27 December 2026" in text
     assert "chief minister" in text
+    assert "Malayalam" in text
+
+
+def test_forced_language():
+    s = make_settings(GEMINI_LANGUAGE="ml-IN")
+    assert s.live_config().speech_config.language_code == "ml-IN"
+    assert "ml-IN" in s.full_system_prompt()
 
 
 def test_search_off_and_resume_handle():

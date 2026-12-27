@@ -5,7 +5,8 @@ A voice assistant that listens through the microphone and answers out loud using
 ## What it does
 
 - Streams your voice to Gemini Live and plays the spoken answer as it is generated (first audio in well under a second on `gemini-3.1-flash-live-preview`).
-- Answers in the language you speak; short, conversational, no robotic lists.
+- Answers in the language you speak (Malayalam, Hindi, Tamil, Kannada, English and 70+ more) and switches when you switch.
+- Sounds like an enthusiastic, friendly person: short, lively, conversational answers, no robotic lists.
 - Uses Google Search for anything current (news, dates, prices, sports) so answers stay accurate, and says so when it is not sure.
 - Stops talking when you interrupt (headset mode), or ignores its own voice on robot speakers (echo guard, on by default).
 - Keeps the conversation going across dropped connections and long sessions (session resumption and context compression).
@@ -46,8 +47,8 @@ All settings live in `.env` (see `.env.example`):
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `GEMINI_MODEL` | `gemini-3.1-flash-live-preview` | Live model to use |
-| `GEMINI_VOICE` | `Kore` | One of the Gemini preset voices |
-| `GEMINI_LANGUAGE` | `en-IN` | Accent and language hint, for example `hi-IN`, `kn-IN`, `en-US` |
+| `GEMINI_VOICE` | `Zephyr` | One of the Gemini preset voices (Puck, Laomedeia, Fenrir, Achird, Sulafat, Kore...) |
+| `GEMINI_LANGUAGE` | empty (auto) | Empty: reply in the language you speak. Set `ml-IN`, `hi-IN`, `kn-IN`... to force one language |
 | `GEMINI_THINKING_LEVEL` | `minimal` | `minimal` is fastest; `low`, `medium`, `high` think longer |
 | `GEMINI_GOOGLE_SEARCH` | `true` | Look up current facts on Google |
 | `ECHO_GUARD` | `true` | Mute the mic while IRIS speaks (robot speakers). Set `false` with a headset to allow interrupting |

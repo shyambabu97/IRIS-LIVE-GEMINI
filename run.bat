@@ -1,6 +1,7 @@
 @echo off
 REM IRIS Gemini voice assistant - Windows launcher
 cd /d "%~dp0"
+chcp 65001 >nul
 if not exist .venv (
     echo Setting up for the first time...
     py -3 -m venv .venv || python -m venv .venv
