@@ -158,7 +158,7 @@ def test_plays_audio_handles_interrupt_and_resumes(capsys):
             ]
         ])
         second = FakeSession([[audio_msg(b"\x02\x00" * 4, "Hello again", turn_complete=True)]])
-        a, playback, client = make_assistant([first, second])
+        a, playback, client = make_assistant([first, second], MIC_GATE="false")
 
         await a.mic_queue.put(b"\x05\x00" * 8)
         await a.text_queue.put("hi")
@@ -184,7 +184,7 @@ def test_plays_audio_handles_interrupt_and_resumes(capsys):
 def test_echo_guard_silences_mic_while_speaking():
     async def scenario():
         session = FakeSession([])
-        a, playback, _ = make_assistant([session])
+        a, playback, _ = make_assistant([session], MIC_GATE="false")
         playback.write(b"\x01" * 100)
         await a.mic_queue.put(b"\x07\x00" * 4)
         task = asyncio.create_task(a._send_mic(session))
@@ -194,3 +194,79 @@ def test_echo_guard_silences_mic_while_speaking():
 
     session = asyncio.run(scenario())
     assert session.sent[0]["audio"].data == b"\x00" * 8
+
+
+def test_echo_guard_with_gate_sends_nothing_while_speaking():
+    async def scenario():
+        session = FakeSession([])
+        a, playback, _ = make_assistant([session])
+        playback.write(b"\x01" * 100)
+        await a.mic_queue.put(loud_chunk())
+        task = asyncio.create_task(a._send_mic(session))
+        await asyncio.sleep(0.05)
+        task.cancel()
+        return session
+
+    assert asyncio.run(scenario()).sent == []
+
+
+# ---- mic gate -------------------------------------------------------------------
+
+import numpy as np
+
+from iris_gemini.mic_gate import MicGate
+
+CHUNK = 640  # 40 ms at 16 kHz
+
+
+def loud_chunk(amp=6000):
+    t = np.arange(CHUNK)
+    return (amp * np.sin(2 * np.pi * 300 * t / 16000)).astype(np.int16).tobytes()
+
+
+def quiet_chunk(amp=40):
+    rng = np.random.default_rng(0)
+    return (rng.standard_normal(CHUNK) * amp).astype(np.int16).tobytes()
+
+
+def test_gate_stays_closed_in_quiet_room():
+    g = MicGate()
+    for _ in range(100):
+        assert g.process(quiet_chunk()).send == []
+    assert not g.active
+
+
+def test_gate_opens_with_preroll_and_closes_after_pause():
+    g = MicGate(preroll_ms=200, hangover_ms=400)
+    for _ in range(10):
+        g.process(quiet_chunk())
+    assert g.process(loud_chunk()).send == []  # one loud chunk is not enough (a click)
+    opened = g.process(loud_chunk())
+    assert g.active
+    assert len(opened.send) == 5  # 200 ms pre-roll, so the first syllable is kept
+    for _ in range(5):
+        assert len(g.process(loud_chunk()).send) == 1
+    results = [g.process(quiet_chunk()) for _ in range(10)]
+    ended = [r for r in results if r.ended]
+    assert len(ended) == 1 and not g.active
+    # Short pauses inside the sentence are still sent; after closing nothing is sent.
+    idx = results.index(ended[0])
+    assert all(len(r.send) == 1 for r in results[: idx + 1])
+    assert all(r.send == [] for r in results[idx + 1 :])
+
+
+def test_gate_sends_end_of_stream_to_gemini():
+    async def scenario():
+        session = FakeSession([])
+        a, _, _ = make_assistant([session])
+        a.gate.hangover_chunks = 2
+        for c in [quiet_chunk()] * 3 + [loud_chunk()] * 3 + [quiet_chunk()] * 3:
+            await a.mic_queue.put(c)
+        task = asyncio.create_task(a._send_mic(session))
+        await asyncio.sleep(0.1)
+        task.cancel()
+        return session
+
+    sent = asyncio.run(scenario()).sent
+    assert sent[-1] == {"audio_stream_end": True}
+    assert sum("audio" in m for m in sent) >= 3

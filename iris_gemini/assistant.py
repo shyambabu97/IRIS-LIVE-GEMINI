@@ -14,6 +14,7 @@ from google.genai import types
 
 from .audio import MIC_RATE, PlaybackBuffer, silence_like
 from .config import PROJECT_ROOT, Settings
+from .mic_gate import MicGate
 
 log = logging.getLogger("iris.gemini")
 
@@ -89,6 +90,7 @@ class VoiceAssistant:
         self.resume_handle: str | None = None
         self._stopping = asyncio.Event()
         self._searched_this_turn = False
+        self.gate = MicGate(min_level=settings.mic_gate_level) if settings.mic_gate else None
 
     # ---- public -------------------------------------------------------------
 
@@ -139,12 +141,31 @@ class VoiceAssistant:
             await asyncio.gather(*tasks, return_exceptions=True)
 
     async def _send_mic(self, session) -> None:
+        if self.gate is not None:
+            self.gate.reset()
         while True:
             pcm = await self.mic_queue.get()
             if self.settings.echo_guard and self.playback.speaking:
-                # Keep the audio clock running but don't let IRIS hear itself.
+                if self.gate is not None:
+                    # Don't let IRIS hear itself, and don't pay for it either.
+                    self.gate.reset()
+                    continue
+                # No gate: keep the audio clock running with silence.
                 pcm = silence_like(pcm)
-            await session.send_realtime_input(audio=types.Blob(data=pcm, mime_type=MIC_MIME))
+
+            if self.gate is None:
+                await self._send_audio(session, pcm)
+                continue
+
+            result = self.gate.process(pcm)
+            for chunk in result.send:
+                await self._send_audio(session, chunk)
+            if result.ended:
+                # Mic paused: Gemini finishes the turn with what it has heard.
+                await session.send_realtime_input(audio_stream_end=True)
+
+    async def _send_audio(self, session, pcm: bytes) -> None:
+        await session.send_realtime_input(audio=types.Blob(data=pcm, mime_type=MIC_MIME))
 
     async def _send_text(self, session) -> None:
         while True:

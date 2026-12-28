@@ -10,6 +10,7 @@ A voice assistant that listens through the microphone and answers out loud using
 - Uses Google Search for anything current (news, dates, prices, sports) so answers stay accurate, and says so when it is not sure.
 - Stops talking when you interrupt (headset mode), or ignores its own voice on robot speakers (echo guard, on by default).
 - Keeps the conversation going across dropped connections and long sessions (session resumption and context compression).
+- Saves money: a local speech detector sends the mic to Gemini only while someone is talking, because Gemini bills every second of audio it receives, even silence.
 - Prints and logs the conversation to `logs/conversation-YYYYMMDD.log`.
 - You can also type a question in the console and press Enter.
 
@@ -52,6 +53,8 @@ All settings live in `.env` (see `.env.example`):
 | `GEMINI_THINKING_LEVEL` | `minimal` | `minimal` is fastest; `low`, `medium`, `high` think longer |
 | `GEMINI_GOOGLE_SEARCH` | `true` | Look up current facts on Google |
 | `ECHO_GUARD` | `true` | Mute the mic while IRIS speaks (robot speakers). Set `false` with a headset to allow interrupting |
+| `MIC_GATE` | `true` | Only send the mic while someone speaks, so you don't pay for silence |
+| `MIC_GATE_LEVEL` | `0.02` | How loud speech must be to open the mic. Tune with `--mic-test` |
 | `INPUT_DEVICE` / `OUTPUT_DEVICE` | system default | Mic and speaker by name or number |
 | `SYSTEM_PROMPT_FILE` | `prompts/system_prompt.txt` | The assistant's personality and rules |
 
@@ -59,6 +62,8 @@ Command line:
 
 ```bash
 python main.py --list-devices     # show mic and speaker numbers
+python main.py --mic-test         # live loudness bar, to set MIC_GATE_LEVEL
+python main.py --no-mic-gate      # stream the mic all the time (costs more)
 python main.py --no-echo-guard    # headset mode, allows barge-in
 python main.py --verbose          # debug logs
 ```

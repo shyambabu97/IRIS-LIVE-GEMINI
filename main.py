@@ -17,6 +17,8 @@ from iris_gemini.config import PROJECT_ROOT, Settings
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="IRIS voice assistant powered by Gemini Live")
     p.add_argument("--list-devices", action="store_true", help="show microphones and speakers, then exit")
+    p.add_argument("--mic-test", action="store_true", help="show live mic loudness to tune MIC_GATE_LEVEL, then exit")
+    p.add_argument("--no-mic-gate", action="store_true", help="stream the mic all the time (costs more)")
     p.add_argument("--no-echo-guard", action="store_true", help="keep the mic open while IRIS speaks (headset use)")
     p.add_argument("--verbose", action="store_true", help="show debug logs")
     return p.parse_args()
@@ -46,6 +48,37 @@ async def amain(settings: Settings) -> None:
         speaker.close()
 
 
+def mic_test(settings: Settings) -> int:
+    """Print a live loudness bar so the gate level can be set for the room."""
+    from iris_gemini.audio import Microphone
+    from iris_gemini.mic_gate import MicGate
+
+    async def run() -> None:
+        mic = Microphone(asyncio.get_running_loop(), settings.input_device)
+        gate = MicGate(min_level=settings.mic_gate_level)
+        mic.start()
+        print("Stay quiet for a few seconds, then talk. Press Ctrl+C to stop.")
+        print(f"Current MIC_GATE_LEVEL={settings.mic_gate_level}")
+        try:
+            while True:
+                from iris_gemini.audio import level
+
+                pcm = await mic.queue.get()
+                gate.process(pcm)
+                lvl = level(pcm)
+                bar = "#" * min(50, int(lvl * 500))
+                state = "SENDING" if gate.active else "quiet  "
+                print(f"\r{state} level={lvl:.3f} threshold={gate.threshold:.3f} {bar:<50}", end="", flush=True)
+        finally:
+            mic.close()
+
+    try:
+        asyncio.run(run())
+    except KeyboardInterrupt:
+        print()
+    return 0
+
+
 def main() -> int:
     # Malayalam, Hindi and other scripts must print on the Windows console too.
     for stream in (sys.stdout, sys.stderr, sys.stdin):
@@ -72,6 +105,10 @@ def main() -> int:
     settings = Settings.from_env()
     if args.no_echo_guard:
         settings.echo_guard = False
+    if args.no_mic_gate:
+        settings.mic_gate = False
+    if args.mic_test:
+        return mic_test(settings)
     if not settings.api_key:
         print("GEMINI_API_KEY is missing. Copy .env.example to .env and add your key.", file=sys.stderr)
         return 1

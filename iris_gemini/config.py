@@ -46,6 +46,8 @@ class Settings:
     thinking_level: str = "minimal"
     google_search: bool = True
     echo_guard: bool = True
+    mic_gate: bool = True
+    mic_gate_level: float = 0.02
     input_device: int | str | None = None
     output_device: int | str | None = None
     system_prompt: str = field(default="", repr=False)
@@ -73,6 +75,8 @@ class Settings:
             thinking_level=thinking,
             google_search=_bool(env.get("GEMINI_GOOGLE_SEARCH"), True),
             echo_guard=_bool(env.get("ECHO_GUARD"), True),
+            mic_gate=_bool(env.get("MIC_GATE"), True),
+            mic_gate_level=float(env.get("MIC_GATE_LEVEL") or 0.02),
             input_device=_device(env.get("INPUT_DEVICE")),
             output_device=_device(env.get("OUTPUT_DEVICE")),
             system_prompt=system_prompt,
